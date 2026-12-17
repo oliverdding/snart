@@ -8,12 +8,12 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"snart/internal/config"
-	"snart/internal/history"
-	"snart/internal/i18n"
-	"snart/internal/llm"
-	"snart/internal/selection"
-	"snart/internal/skills"
+	"github.com/oliverdding/snart/internal/config"
+	"github.com/oliverdding/snart/internal/history"
+	"github.com/oliverdding/snart/internal/i18n"
+	"github.com/oliverdding/snart/internal/llm"
+	"github.com/oliverdding/snart/internal/selection"
+	"github.com/oliverdding/snart/internal/skills"
 )
 
 const (
@@ -48,31 +48,19 @@ func (a *App) placePanel(w, h int) {
 	pt := mygo.Screen.CursorScreenPoint()
 	d := mygo.Screen.DisplayNearestPoint(pt)
 	area := d.WorkArea
+	left, top := area.X+8, area.Y+8
+	right, bottom := area.X+area.Width-w-8, area.Y+area.Height-h-8
 	x, y := pt.X+12, pt.Y+18
-	if x+w > area.X+area.Width-8 {
+	if x > right {
 		x = pt.X - w - 12
 	}
-	if y+h > area.Y+area.Height-8 {
+	if y > bottom {
 		y = pt.Y - h - 16
 	}
-	if x < area.X+8 {
-		x = area.X + 8
-	}
-	if y < area.Y+8 {
-		y = area.Y + 8
-	}
-	if x+w > area.X+area.Width-8 {
-		x = area.X + area.Width - w - 8
-	}
-	if y+h > area.Y+area.Height-8 {
-		y = area.Y + area.Height - h - 8
-	}
-	if x < area.X+8 {
-		x = area.X + 8
-	}
-	if y < area.Y+8 {
-		y = area.Y + 8
-	}
+	// Keep the panel inside the display, even when it is larger than the
+	// work area.
+	x = max(left, min(x, right))
+	y = max(top, min(y, bottom))
 	a.panel.SetPosition(x, y)
 }
 
@@ -328,7 +316,6 @@ func (a *App) startSkillRun(skill config.Skill, cap selection.CaptureResult) {
 	a.resNoticeKey.Set("")
 	a.resNoticeDetail.Set("")
 	a.resNoticeKind.Set("")
-	a.resOutput.Set(job.skill.Output)
 	a.stage.Set(stageResult)
 	a.showPanelWindow(stageResult)
 
@@ -625,11 +612,6 @@ func (a *App) pasteResultFromPanel() {
 				a.resNoticeKey.Set("panel.pasteFailed")
 				a.resNoticeDetail.Set(msg)
 				a.resNoticeKind.Set("err")
-			})
-			a.post(func() {
-				if rid != a.runSeq {
-					return
-				}
 				a.showPanelWindow(stageResult)
 			})
 			return

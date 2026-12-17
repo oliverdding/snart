@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"snart/internal/config"
+	"github.com/oliverdding/snart/internal/config"
 )
 
 // TestLiveAppTranslate drives the whole capture -> panel -> streaming ->

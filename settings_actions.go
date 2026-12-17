@@ -11,10 +11,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"snart/internal/config"
-	"snart/internal/history"
-	"snart/internal/i18n"
-	"snart/internal/llm"
+	"github.com/oliverdding/snart/internal/config"
+	"github.com/oliverdding/snart/internal/history"
+	"github.com/oliverdding/snart/internal/i18n"
+	"github.com/oliverdding/snart/internal/llm"
 )
 
 // ---- shortcuts and config commits ----
@@ -150,6 +150,19 @@ func (a *App) resumeBindings() error {
 	return nil
 }
 
+// activateConfig makes newCfg the live config and refreshes everything that
+// derives from it.
+func (a *App) activateConfig(newCfg *config.Config) {
+	langChanged := a.cfg.Language != newCfg.Language
+	a.cfg = newCfg
+	a.hist.SetLimit(newCfg.HistoryLimit)
+	a.syncSignalsFromConfig()
+	if langChanged {
+		a.updateSettingsTitle()
+	}
+	a.refreshTrayMenu()
+}
+
 // commitLite saves a config change that does not change global shortcuts.
 func (a *App) commitLite(newCfg *config.Config) error {
 	newCfg = newCfg.Clone()
@@ -160,14 +173,7 @@ func (a *App) commitLite(newCfg *config.Config) error {
 	if err := config.Save(a.cfgPath, newCfg); err != nil {
 		return err
 	}
-	oldLang := a.cfg.Language
-	a.cfg = newCfg
-	a.hist.SetLimit(newCfg.HistoryLimit)
-	a.syncSignalsFromConfig()
-	if oldLang != newCfg.Language {
-		a.updateSettingsTitle()
-	}
-	a.refreshTrayMenu()
+	a.activateConfig(newCfg)
 	return nil
 }
 
@@ -193,14 +199,7 @@ func (a *App) commitConfig(newCfg *config.Config) error {
 		}
 		return err
 	}
-	oldLang := a.cfg.Language
-	a.cfg = newCfg
-	a.hist.SetLimit(newCfg.HistoryLimit)
-	a.syncSignalsFromConfig()
-	if oldLang != newCfg.Language {
-		a.updateSettingsTitle()
-	}
-	a.refreshTrayMenu()
+	a.activateConfig(newCfg)
 	return nil
 }
 
@@ -239,7 +238,7 @@ func (a *App) startOpenAtLogin(v bool) {
 	a.refreshTrayMenu()
 }
 
-// ---- providers tab ----
+// ---- providers ----
 
 func (a *App) newProvider() {
 	a.selProvider.Set("")
@@ -444,7 +443,19 @@ func (a *App) testProvider() {
 	})
 }
 
-// ---- skills tab ----
+// ---- skills ----
+
+// clearDelivery resets the delivery editor to "none".
+func (a *App) clearDelivery() {
+	a.dType.Set("none")
+	a.dMethod.Set("POST")
+	a.dURL.Set("")
+	a.dHeaders.Set("")
+	a.dBody.Set("")
+	a.dCommand.Set("")
+	a.dArgs.Set("")
+	a.dShell.Set(false)
+}
 
 func (a *App) newSkill() {
 	a.selSkill.Set("")
@@ -459,14 +470,7 @@ func (a *App) newSkill() {
 	a.sOutput.Set(config.OutputPopup)
 	a.sEnabled.Set(true)
 	a.sKey.Set(ui.KeyShortcut{})
-	a.dType.Set("none")
-	a.dMethod.Set("POST")
-	a.dURL.Set("")
-	a.dHeaders.Set("")
-	a.dBody.Set("")
-	a.dCommand.Set("")
-	a.dArgs.Set("")
-	a.dShell.Set(false)
+	a.clearDelivery()
 	a.armDelete.Set("")
 }
 
@@ -553,14 +557,7 @@ func (a *App) selectSkill(id string) {
 		a.dArgs.Set(strings.Join(sk.Delivery.Args, "\n"))
 		a.dShell.Set(sk.Delivery.Shell)
 	} else {
-		a.dType.Set("none")
-		a.dMethod.Set("POST")
-		a.dURL.Set("")
-		a.dHeaders.Set("")
-		a.dBody.Set("")
-		a.dCommand.Set("")
-		a.dArgs.Set("")
-		a.dShell.Set(false)
+		a.clearDelivery()
 	}
 	a.armDelete.Set("")
 }
@@ -737,7 +734,7 @@ func (a *App) restoreBuiltins() {
 	a.setStatusKey("skills.restored", "ok")
 }
 
-// ---- history tab ----
+// ---- history ----
 
 func (a *App) clearHistory() {
 	if !a.armKey("history", "clear") {

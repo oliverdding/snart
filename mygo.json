@@ -1,6 +1,6 @@
 {
   "name": "Snart",
-  "identifier": "com.snart.app",
+  "identifier": "snart.oliverdding.github",
   "version": "0.1.0",
   "out": "build",
   "macos": {
@@ -8,6 +8,10 @@
       "LSUIElement": true
     }
   },
-  "ios": { "minimumSystemVersion": "17.0" },
-  "android": { "minSdk": 26 }
+  "ios": {
+    "minimumSystemVersion": "17.0"
+  },
+  "android": {
+    "minSdk": 26
+  }
 }

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"snart/internal/config"
+	"github.com/oliverdding/snart/internal/config"
 )
 
 // Deliverer executes a skill's external delivery action.

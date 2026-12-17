@@ -15,10 +15,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"snart/internal/config"
-	"snart/internal/history"
-	"snart/internal/i18n"
-	"snart/internal/selection"
+	"github.com/oliverdding/snart/internal/config"
+	"github.com/oliverdding/snart/internal/history"
+	"github.com/oliverdding/snart/internal/i18n"
+	"github.com/oliverdding/snart/internal/selection"
 )
 
 type testClip struct {

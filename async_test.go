@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"snart/internal/config"
+	"github.com/oliverdding/snart/internal/config"
 )
 
 // TestAsyncCaptureAndStreamingQueue exercises the same goroutine + main-thread

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"snart/internal/config"
+	"github.com/oliverdding/snart/internal/config"
 )
 
 func TestRenderPlaceholders(t *testing.T) {

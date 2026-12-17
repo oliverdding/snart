@@ -14,11 +14,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
-	"snart/internal/config"
-	"snart/internal/history"
-	"snart/internal/i18n"
-	"snart/internal/llm"
-	"snart/internal/selection"
+	"github.com/oliverdding/snart/internal/config"
+	"github.com/oliverdding/snart/internal/history"
+	"github.com/oliverdding/snart/internal/i18n"
+	"github.com/oliverdding/snart/internal/llm"
+	"github.com/oliverdding/snart/internal/selection"
 )
 
 func sig[T comparable](v T) *ui.Signal[T] { return ui.NewSignal(v) }
@@ -48,17 +48,21 @@ type appOptions struct {
 	sim     selection.Simulator
 }
 
-func defaultOptions() appOptions {
-	dir := strings.TrimSpace(os.Getenv("SNART_CONFIG_DIR"))
-	if dir == "" {
-		if d, err := mygo.App.Path(mygo.PathUserData); err == nil && d != "" {
-			dir = d
-		} else {
-			dir = filepath.Join(".", "snart-data")
-		}
+// defaultConfigDir is where Snart keeps config.json and history.json:
+// SNART_CONFIG_DIR when set, otherwise MyGo's per-user data directory.
+func defaultConfigDir() string {
+	if dir := strings.TrimSpace(os.Getenv("SNART_CONFIG_DIR")); dir != "" {
+		return dir
 	}
+	if d, err := mygo.App.Path(mygo.PathUserData); err == nil && d != "" {
+		return d
+	}
+	return filepath.Join(".", "snart-data")
+}
+
+func defaultOptions() appOptions {
 	return appOptions{
-		cfgPath: filepath.Join(dir, "config.json"),
+		cfgPath: filepath.Join(defaultConfigDir(), "config.json"),
 		clip:    mygoClipboard{},
 		sim:     selection.NewSimulator(),
 	}
@@ -95,20 +99,19 @@ type App struct {
 	quitting bool
 
 	// Main-thread runtime state.
-	runSeq               int
-	cancelRun            context.CancelFunc
-	activeJob            *execJob
-	currentCapture       selection.CaptureResult
-	captureSeq           int
-	cancelCapture        context.CancelFunc
-	openAtLoginState     bool
-	closeToastAfterStart bool
+	runSeq           int
+	cancelRun        context.CancelFunc
+	activeJob        *execJob
+	currentCapture   selection.CaptureResult
+	captureSeq       int
+	cancelCapture    context.CancelFunc
+	openAtLoginState bool
 
-	// Language and settings status.
+	// Language, current settings section and status line.
 	lang       *ui.Signal[string]
 	statusText *ui.Signal[string]
 	statusKind *ui.Signal[string]
-	tab        *ui.Signal[int]
+	section    *ui.Signal[string]
 
 	// General settings.
 	mainKey           *ui.Signal[ui.KeyShortcut]
@@ -134,12 +137,11 @@ type App struct {
 	resNoticeKey    *ui.Signal[string]
 	resNoticeDetail *ui.Signal[string]
 	resNoticeKind   *ui.Signal[string]
-	resOutput       *ui.Signal[string]
 	noticeTitle     *ui.Signal[string]
 	noticeBody      *ui.Signal[string]
 	mdOpts          markdown.Options
 
-	// Providers tab.
+	// Providers section.
 	selProvider        *ui.Signal[string]
 	pID                *ui.Signal[string]
 	pName              *ui.Signal[string]
@@ -151,7 +153,7 @@ type App struct {
 	defaultProviderSig *ui.Signal[string]
 	testingProvider    *ui.Signal[bool]
 
-	// Skills tab.
+	// Skills section.
 	selSkill  *ui.Signal[string]
 	sID       *ui.Signal[string]
 	sName     *ui.Signal[string]
@@ -174,7 +176,7 @@ type App struct {
 	dShell    *ui.Signal[bool]
 	skillsSig *ui.Signal[[]config.Skill]
 
-	// History tab.
+	// History section.
 	historySig      *ui.Signal[[]history.Entry]
 	expandedHistory *ui.Signal[string]
 
@@ -191,11 +193,7 @@ func newApp(opts *appOptions) *App {
 		o = defaultOptions()
 	}
 	if o.cfgPath == "" {
-		dir, err := mygo.App.Path(mygo.PathUserData)
-		if err != nil || dir == "" {
-			dir = filepath.Join(".", "snart-data")
-		}
-		o.cfgPath = filepath.Join(dir, "config.json")
+		o.cfgPath = filepath.Join(defaultConfigDir(), "config.json")
 	}
 	a := &App{cfgPath: o.cfgPath}
 	if o.cfg != nil {
@@ -276,7 +274,7 @@ func newApp(opts *appOptions) *App {
 	a.lang = sig(a.cfg.Language)
 	a.statusText = sig("")
 	a.statusKind = sig("")
-	a.tab = sig(0)
+	a.section = sig(sectionGeneral)
 	a.mainKey = sig(parseKeyOrZero(a.cfg.MainShortcut))
 	a.autoPaste = sig(a.cfg.AutoPaste)
 	a.restoreClipboard = sig(a.cfg.RestoreClipboard)
@@ -299,7 +297,6 @@ func newApp(opts *appOptions) *App {
 	a.resNoticeKey = sig("")
 	a.resNoticeDetail = sig("")
 	a.resNoticeKind = sig("")
-	a.resOutput = sig("")
 	a.noticeTitle = sig("")
 	a.noticeBody = sig("")
 	a.mdOpts = markdown.Options{}
@@ -353,10 +350,6 @@ func newApp(opts *appOptions) *App {
 	}
 	a.refreshPermission()
 	return a
-}
-
-func (a *App) tr(lang, key string, args ...any) string {
-	return i18n.T(lang, key, args...)
 }
 
 func (a *App) t(key string, args ...any) string {

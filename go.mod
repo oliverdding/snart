@@ -1,4 +1,4 @@
-module snart
+module github.com/oliverdding/snart
 
 go 1.27.5
 

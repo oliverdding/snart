@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"snart/internal/config"
+	"github.com/oliverdding/snart/internal/config"
 )
 
 // Entry is one processed selection.

@@ -16,8 +16,8 @@ import (
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 
-	"snart/internal/config"
-	"snart/internal/i18n"
+	"github.com/oliverdding/snart/internal/config"
+	"github.com/oliverdding/snart/internal/i18n"
 )
 
 // trayIcon draws a four-point sparkle: black on transparent on macOS so the
@@ -115,10 +115,7 @@ func (a *App) showSettings() {
 		// Switching from accessory to regular and showing the first window
 		// during launch can be overtaken by LaunchServices' own activation
 		// bookkeeping; activate once more right after the event loop runs.
-		go func() {
-			time.Sleep(150 * time.Millisecond)
-			mygo.App.Focus()
-		}()
+		time.AfterFunc(150*time.Millisecond, mygo.App.Focus)
 	}
 }
 
@@ -140,18 +137,18 @@ func (a *App) hideSettings() {
 // app remains usable.
 func (a *App) registerInitialShortcuts() {
 	lang := a.cfg.Language
-	if err := a.commitConfig(a.cfg); err == nil {
+	err := a.commitConfig(a.cfg)
+	if err == nil {
 		return
-	} else {
-		log.Printf("shortcuts: %v", err)
-		var taken *shortcutTakenMsgError
-		if !errors.As(err, &taken) {
-			// Portal unavailable/denied, Wayland session missing, or an
-			// invalid config: keep the config and surface the error in the
-			// settings status area. The tray stays usable.
-			a.setStatus(err.Error(), "err")
-			return
-		}
+	}
+	log.Printf("shortcuts: %v", err)
+	var taken *shortcutTakenMsgError
+	if !errors.As(err, &taken) {
+		// Portal unavailable/denied, Wayland session missing, or an invalid
+		// config: keep the config and surface the error in the settings
+		// status area. The tray stays usable.
+		a.setStatus(err.Error(), "err")
+		return
 	}
 	candidates := []string{a.cfg.MainShortcut}
 	if a.cfg.MainShortcut != config.DefaultMainShortcut {
@@ -220,16 +217,20 @@ func (a *App) registerInitialShortcuts() {
 }
 
 func (a *App) ready() {
-	// Floating panel: hidden until a shortcut captures a selection.
+	// Floating panel: hidden until a shortcut captures a selection. A
+	// popover material gives it the native macOS look; the view falls back to
+	// the opaque theme background where no material is available.
+	panelW, panelH := panelSizeFor(stageActions)
 	a.panel = mygo.NewWindow(mygo.WindowOptions{
 		Title:         "Snart",
 		Panel:         true,
 		Hidden:        true,
 		Frameless:     true,
 		Transparent:   true,
+		Vibrancy:      mygo.VibrancyPopover,
 		CornerRadius:  16,
-		Width:         panelWidthActions(),
-		Height:        panelHeightActions(),
+		Width:         panelW,
+		Height:        panelH,
 		DisableResize: true,
 		Content:       ui.View(a.panelView),
 	})
@@ -245,14 +246,17 @@ func (a *App) ready() {
 	// Settings window: created hidden once, shown from the tray or a second
 	// launch.
 	a.settings = mygo.NewWindow(mygo.WindowOptions{
-		Title:     i18n.T(a.cfg.Language, "settings.title"),
-		Width:     960,
-		Height:    680,
-		MinWidth:  780,
-		MinHeight: 540,
-		StateKey:  "settings",
-		Hidden:    true,
-		Content:   ui.View(a.settingsView),
+		Title:          i18n.T(a.cfg.Language, "settings.title"),
+		Width:          960,
+		Height:         680,
+		MinWidth:       780,
+		MinHeight:      540,
+		StateKey:       "settings",
+		Hidden:         true,
+		TitleBarStyle:  mygo.TitleBarHiddenInset,
+		TitleBarHeight: 52,
+		Vibrancy:       mygo.VibrancySidebar,
+		Content:        ui.View(a.settingsView),
 	})
 	a.settings.OnClose(func(e *mygo.CloseEvent) {
 		if a.quitting {
@@ -286,17 +290,10 @@ func (a *App) ready() {
 	}
 }
 
-func panelWidthActions() int {
-	w, _ := panelSizeFor(stageActions)
-	return w
-}
-
-func panelHeightActions() int {
-	_, h := panelSizeFor(stageActions)
-	return h
-}
-
 func main() {
+	// Set the name before anything reads MyGo's user data directory or the
+	// single-instance lock: both are keyed by it.
+	mygo.App.SetName("Snart")
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -308,7 +305,6 @@ func main() {
 		OfferRelaunch: true,
 	}))
 	a.checkUpdates = defaultCheckUpdates
-	mygo.App.SetName("Snart")
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {}) // a tray app stays alive without windows
 	mygo.App.OnSecondInstance(func([]string, string) { a.showSettings() })

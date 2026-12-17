@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"snart/internal/config"
+	"github.com/oliverdding/snart/internal/config"
 )
 
 // Vars are the values available to templates.

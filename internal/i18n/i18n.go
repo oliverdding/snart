@@ -114,14 +114,21 @@ var messages = map[string][2]string{
 	"capture.failed":     {"获取选中文本失败：%s", "Could not read the selection: %s"},
 
 	// Settings window shell
-	"settings.title": {"Snart 设置", "Snart Settings"},
-	"tab.general":    {"通用", "General"},
-	"tab.providers":  {"模型服务", "Providers"},
-	"tab.skills":     {"技能", "Skills"},
-	"tab.history":    {"历史", "History"},
-	"tab.about":      {"关于", "About"},
+	"settings.title":    {"Snart 设置", "Snart Settings"},
+	"tab.general":       {"通用", "General"},
+	"tab.generalDesc":   {"快捷键、粘贴行为与网络代理。", "Shortcuts, paste behavior and the network proxy."},
+	"tab.providers":     {"模型服务", "Providers"},
+	"tab.providersDesc": {"配置模型服务与默认模型。", "Configure model providers and the default model."},
+	"tab.skills":        {"技能", "Skills"},
+	"tab.skillsDesc":    {"定义动作、提示词与结果处理方式。", "Define actions, prompts and how results are handled."},
+	"tab.history":       {"历史", "History"},
+	"tab.historyDesc":   {"仅保存在本机的最近处理记录。", "Recent runs, stored only on this device."},
+	"tab.about":         {"关于", "About"},
+	"tab.aboutDesc":     {"权限、配置、更新与版本信息。", "Permissions, configuration, updates and version."},
 
 	// General
+	"general.shortcutSection":  {"快捷键", "Shortcut"},
+	"general.behavior":         {"行为", "Behavior"},
 	"general.shortcut":         {"划词处理快捷键", "Process selection shortcut"},
 	"general.shortcutHint":     {"按下快捷键会读取当前选中的文本，并在光标附近弹出动作面板。", "Press it to read the selected text and open the action panel near the pointer."},
 	"general.autoPaste":        {"自动粘贴替换原选区", "Automatically paste the result back"},
