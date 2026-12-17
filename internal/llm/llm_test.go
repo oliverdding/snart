@@ -110,12 +110,17 @@ func TestOpenAIChatNonStreamJSONFallback(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := NewClient(srv.Client())
-	res, err := client.Stream(context.Background(), Provider{Protocol: ProtocolOpenAIChat, BaseURL: srv.URL, Model: "m"}, Request{Prompt: "q"}, Callbacks{})
+	thinking := false
+	temperature := 0.2
+	res, err := client.Stream(context.Background(), Provider{Protocol: ProtocolOpenAIChat, BaseURL: srv.URL, Model: "m"}, Request{Prompt: "q", Thinking: &thinking, Temperature: &temperature}, Callbacks{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Text != "plain answer" || got.Body["stream"] != true || got.Path != "/v1/chat/completions" {
 		t.Fatalf("res=%+v req=%+v", res, got)
+	}
+	if got.Body["temperature"] != temperature || got.Body["thinking"].(map[string]any)["type"] != "disabled" {
+		t.Errorf("model options missing from chat request: %v", got.Body)
 	}
 }
 
@@ -137,9 +142,11 @@ func TestOpenAIResponsesStreaming(t *testing.T) {
 		)
 	})
 	var deltas, reasoning []string
+	thinking := true
+	temperature := 0.4
 	res, err := NewClient(srv.Client()).Stream(context.Background(), Provider{
 		Protocol: ProtocolOpenAIResponses, BaseURL: srv.URL, APIKey: "k", Model: "gpt-5",
-	}, Request{System: "be brief", Prompt: "hello", MaxTokens: 100}, Callbacks{
+	}, Request{System: "be brief", Prompt: "hello", MaxTokens: 100, Thinking: &thinking, Temperature: &temperature}, Callbacks{
 		Delta:     func(s string) { deltas = append(deltas, s) },
 		Reasoning: func(s string) { reasoning = append(reasoning, s) },
 	})
@@ -154,6 +161,9 @@ func TestOpenAIResponsesStreaming(t *testing.T) {
 	}
 	if got.Body["max_output_tokens"].(float64) != 100 {
 		t.Errorf("max_output_tokens = %v", got.Body["max_output_tokens"])
+	}
+	if got.Body["temperature"] != temperature || got.Body["reasoning"].(map[string]any)["effort"] != "medium" {
+		t.Errorf("model options missing from responses request: %v", got.Body)
 	}
 }
 
@@ -172,9 +182,11 @@ func TestAnthropicStreaming(t *testing.T) {
 	}))
 	defer srv.Close()
 	var deltas, reasoning []string
+	thinking := true
+	temperature := 0.3
 	res, err := NewClient(srv.Client()).Stream(context.Background(), Provider{
 		Protocol: ProtocolAnthropic, BaseURL: srv.URL, APIKey: "ak", Model: "claude-sonnet-4-5",
-	}, Request{System: "sys", Prompt: "hi"}, Callbacks{
+	}, Request{System: "sys", Prompt: "hi", Thinking: &thinking, Temperature: &temperature}, Callbacks{
 		Delta:     func(s string) { deltas = append(deltas, s) },
 		Reasoning: func(s string) { reasoning = append(reasoning, s) },
 	})
@@ -193,6 +205,9 @@ func TestAnthropicStreaming(t *testing.T) {
 	if msgs, _ := got.Body["messages"].([]any); len(msgs) != 1 || msgs[0].(map[string]any)["content"] != "hi" {
 		t.Errorf("messages = %v", got.Body["messages"])
 	}
+	if got.Body["temperature"] != temperature || got.Body["thinking"].(map[string]any)["type"] != "enabled" {
+		t.Errorf("model options missing from anthropic request: %v", got.Body)
+	}
 }
 
 func TestGeminiStreaming(t *testing.T) {
@@ -209,9 +224,11 @@ func TestGeminiStreaming(t *testing.T) {
 	}))
 	defer srv.Close()
 	var deltas, reasoning []string
+	thinking := false
+	temperature := 0.5
 	res, err := NewClient(srv.Client()).Stream(context.Background(), Provider{
 		Protocol: ProtocolGemini, BaseURL: srv.URL, APIKey: "gk", Model: "gemini-2.5-flash",
-	}, Request{System: "sys", Prompt: "hi", MaxTokens: 50}, Callbacks{
+	}, Request{System: "sys", Prompt: "hi", MaxTokens: 50, Thinking: &thinking, Temperature: &temperature}, Callbacks{
 		Delta:     func(s string) { deltas = append(deltas, s) },
 		Reasoning: func(s string) { reasoning = append(reasoning, s) },
 	})
@@ -229,6 +246,10 @@ func TestGeminiStreaming(t *testing.T) {
 	}
 	if got.Body["systemInstruction"] == nil || got.Body["contents"] == nil || got.Body["generationConfig"] == nil {
 		t.Errorf("body = %v", got.Body)
+	}
+	generation := got.Body["generationConfig"].(map[string]any)
+	if generation["temperature"] != temperature || generation["thinkingConfig"].(map[string]any)["thinkingBudget"] != float64(0) {
+		t.Errorf("model options missing from gemini request: %v", got.Body)
 	}
 
 	// A custom base that already names the model keeps its path.

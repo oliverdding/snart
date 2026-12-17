@@ -23,8 +23,22 @@ func (c *Client) streamGemini(ctx context.Context, p Provider, req Request, cb C
 			"parts": []map[string]any{{"text": req.System}},
 		}
 	}
+	generationConfig := map[string]any{}
 	if req.MaxTokens > 0 {
-		body["generationConfig"] = map[string]any{"maxOutputTokens": req.MaxTokens}
+		generationConfig["maxOutputTokens"] = req.MaxTokens
+	}
+	if req.Temperature != nil {
+		generationConfig["temperature"] = *req.Temperature
+	}
+	if req.Thinking != nil {
+		budget := 0
+		if *req.Thinking {
+			budget = -1
+		}
+		generationConfig["thinkingConfig"] = map[string]any{"thinkingBudget": budget}
+	}
+	if len(generationConfig) > 0 {
+		body["generationConfig"] = generationConfig
 	}
 	headers := map[string]string{"Accept": "text/event-stream"}
 	if p.APIKey != "" {

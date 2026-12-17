@@ -76,12 +76,15 @@ type Config struct {
 
 // Provider is an LLM endpoint.
 type Provider struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Protocol string `json:"protocol"`
-	BaseURL  string `json:"baseUrl"`
-	APIKey   string `json:"apiKey"`
-	Model    string `json:"model"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Protocol    string   `json:"protocol"`
+	BaseURL     string   `json:"baseUrl"`
+	APIKey      string   `json:"apiKey"`
+	Model       string   `json:"model"`
+	Thinking    bool     `json:"thinking"`
+	MaxTokens   int      `json:"maxTokens,omitempty"`
+	Temperature *float64 `json:"temperature,omitempty"`
 }
 
 // Skill is an action shown in the panel and bound to an optional shortcut.
@@ -95,6 +98,7 @@ type Skill struct {
 	Prompt       string    `json:"prompt,omitempty"`
 	Provider     string    `json:"provider,omitempty"`
 	Model        string    `json:"model,omitempty"`
+	Thinking     *bool     `json:"thinking,omitempty"`
 	Output       string    `json:"output"`
 	Shortcut     string    `json:"shortcut,omitempty"`
 	Delivery     *Delivery `json:"delivery,omitempty"`
@@ -193,6 +197,18 @@ func Normalize(c *Config) {
 	}
 }
 
+// migrateBuiltinThinking applies defaults introduced after a config was
+// first written, without overriding an explicit per-skill choice.
+func migrateBuiltinThinking(c *Config) {
+	for i := range c.Skills {
+		s := &c.Skills[i]
+		if s.ID == "translate" && s.Thinking == nil {
+			off := false
+			s.Thinking = &off
+		}
+	}
+}
+
 // Validate reports whether c can be used. It does not require API keys, so
 // local endpoints without authentication are valid.
 func Validate(c *Config) error {
@@ -229,6 +245,12 @@ func Validate(c *Config) error {
 			if err != nil || u.Scheme == "" || u.Host == "" {
 				return fmt.Errorf("%s: invalid base URL %q", where, p.BaseURL)
 			}
+		}
+		if p.MaxTokens < 0 {
+			return fmt.Errorf("%s: maxTokens cannot be negative", where)
+		}
+		if p.Temperature != nil && (*p.Temperature < 0 || *p.Temperature > 2) {
+			return fmt.Errorf("%s: temperature must be between 0 and 2", where)
 		}
 	}
 	seenS := map[string]bool{}
@@ -331,6 +353,7 @@ func Import(data []byte, existing *Config) (*Config, error) {
 		c.HistoryLimit = DefaultHistoryLimit
 	}
 	Normalize(&c)
+	migrateBuiltinThinking(&c)
 	if err := Validate(&c); err != nil {
 		return nil, err
 	}
@@ -382,6 +405,7 @@ func LoadOrCreate(path string) (cfg *Config, created bool, err error) {
 		c.Skills = []Skill{}
 	}
 	Normalize(&c)
+	migrateBuiltinThinking(&c)
 	return &c, false, nil
 }
 

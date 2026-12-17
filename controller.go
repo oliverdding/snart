@@ -284,6 +284,10 @@ func (a *App) buildJob(skill config.Skill, cap selection.CaptureResult) (execJob
 		if model == "" {
 			return job, errors.New(i18n.T(a.cfg.Language, "error.emptyModel"))
 		}
+		thinking := prov.Thinking
+		if job.skill.Thinking != nil {
+			thinking = *job.skill.Thinking
+		}
 		job.provider = llm.Provider{
 			Protocol: prov.Protocol,
 			BaseURL:  prov.BaseURL,
@@ -291,6 +295,9 @@ func (a *App) buildJob(skill config.Skill, cap selection.CaptureResult) (execJob
 			Model:    model,
 		}
 		job.providerLabel = prov.Name + " · " + model
+		job.thinking = thinking
+		job.maxTokens = prov.MaxTokens
+		job.temperature = prov.Temperature
 	}
 	return job, nil
 }
@@ -387,7 +394,13 @@ func (a *App) executeSkill(ctx context.Context, rid int, job execJob) {
 	if job.skill.Kind != config.KindDirect {
 		system, prompt := skills.BuildMessages(job.skill, job.text)
 		client := llm.NewClient(hc)
-		res, err := client.Stream(ctx, job.provider, llm.Request{System: system, Prompt: prompt}, llm.Callbacks{
+		res, err := client.Stream(ctx, job.provider, llm.Request{
+			System:      system,
+			Prompt:      prompt,
+			MaxTokens:   job.maxTokens,
+			Temperature: job.temperature,
+			Thinking:    &job.thinking,
+		}, llm.Callbacks{
 			Delta: func(text string) {
 				post(func() {
 					if a.resPhase.Peek() != phaseStreaming {

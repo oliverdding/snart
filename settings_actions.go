@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,9 +30,14 @@ func parseKeyOrZero(acc string) ui.KeyShortcut {
 }
 
 // normalizeShortcut turns a recorded KeyShortcut's accelerator into a
-// portable "CmdOrCtrl+..." form that parses back to the same keys on every
-// platform.
+// portable "CmdOrCtrl+..." form on macOS. Linux and Windows keep Super and
+// Ctrl distinct: collapsing them on Linux makes a recorded Win+S look like
+// Ctrl+S in the recorder and in the saved settings.
 func normalizeShortcut(acc string) string {
+	return normalizeShortcutForOS(acc, runtime.GOOS)
+}
+
+func normalizeShortcutForOS(acc, goos string) string {
 	acc = strings.TrimSpace(acc)
 	if acc == "" {
 		return ""
@@ -40,10 +47,12 @@ func normalizeShortcut(acc string) string {
 		return acc
 	}
 	s := ks.Accelerator()
-	if ks.Mods&ui.Super != 0 {
-		s = strings.Replace(s, "Super+", "CmdOrCtrl+", 1)
-	} else if ks.Mods&ui.Ctrl != 0 {
-		s = strings.Replace(s, "Ctrl+", "CmdOrCtrl+", 1)
+	if goos == "darwin" {
+		if ks.Mods&ui.Super != 0 {
+			s = strings.Replace(s, "Super+", "CmdOrCtrl+", 1)
+		} else if ks.Mods&ui.Ctrl != 0 {
+			s = strings.Replace(s, "Ctrl+", "CmdOrCtrl+", 1)
+		}
 	}
 	return s
 }
@@ -248,6 +257,9 @@ func (a *App) newProvider() {
 	a.pBaseURL.Set("")
 	a.pAPIKey.Set("")
 	a.pModel.Set("")
+	a.pThinking.Set(false)
+	a.pMaxTokens.Set("")
+	a.pTemperature.Set("")
 	a.armDelete.Set("")
 }
 
@@ -264,7 +276,40 @@ func (a *App) selectProvider(id string) {
 	a.pBaseURL.Set(p.BaseURL)
 	a.pAPIKey.Set(p.APIKey)
 	a.pModel.Set(p.Model)
+	a.pThinking.Set(p.Thinking)
+	a.pMaxTokens.Set("")
+	if p.MaxTokens > 0 {
+		a.pMaxTokens.Set(strconv.Itoa(p.MaxTokens))
+	}
+	a.pTemperature.Set("")
+	if p.Temperature != nil {
+		a.pTemperature.Set(strconv.FormatFloat(*p.Temperature, 'f', -1, 64))
+	}
 	a.armDelete.Set("")
+}
+
+func parseOptionalInt(value string) (int, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("invalid non-negative integer %q", value)
+	}
+	return n, nil
+}
+
+func parseOptionalFloat(value string, min, max float64) (*float64, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, nil
+	}
+	n, err := strconv.ParseFloat(value, 64)
+	if err != nil || n < min || n > max {
+		return nil, fmt.Errorf("invalid number %q (want %g–%g)", value, min, max)
+	}
+	return &n, nil
 }
 
 func (a *App) saveProvider() {
@@ -273,6 +318,16 @@ func (a *App) saveProvider() {
 	if name == "" {
 		name = i18n.T(lang, "common.unnamed")
 	}
+	maxTokens, err := parseOptionalInt(a.pMaxTokens.Peek())
+	if err != nil {
+		a.setStatus(i18n.T(lang, "common.error", err.Error()), "err")
+		return
+	}
+	temperature, err := parseOptionalFloat(a.pTemperature.Peek(), 0, 2)
+	if err != nil {
+		a.setStatus(i18n.T(lang, "common.error", err.Error()), "err")
+		return
+	}
 	id := a.pID.Peek()
 	c := a.cfg.Clone()
 	isNew := id == ""
@@ -280,12 +335,15 @@ func (a *App) saveProvider() {
 		id = config.NewID("provider")
 	}
 	p := config.Provider{
-		ID:       id,
-		Name:     name,
-		Protocol: a.pProtocol.Peek(),
-		BaseURL:  strings.TrimSpace(a.pBaseURL.Peek()),
-		APIKey:   strings.TrimSpace(a.pAPIKey.Peek()),
-		Model:    strings.TrimSpace(a.pModel.Peek()),
+		ID:          id,
+		Name:        name,
+		Protocol:    a.pProtocol.Peek(),
+		BaseURL:     strings.TrimSpace(a.pBaseURL.Peek()),
+		APIKey:      strings.TrimSpace(a.pAPIKey.Peek()),
+		Model:       strings.TrimSpace(a.pModel.Peek()),
+		Thinking:    a.pThinking.Peek(),
+		MaxTokens:   maxTokens,
+		Temperature: temperature,
 	}
 	replaced := false
 	for i := range c.Providers {
@@ -392,10 +450,21 @@ func (a *App) testProvider() {
 		APIKey:   strings.TrimSpace(a.pAPIKey.Peek()),
 		Model:    strings.TrimSpace(a.pModel.Peek()),
 	}
+	maxTokens, err := parseOptionalInt(a.pMaxTokens.Peek())
+	if err != nil {
+		a.setStatus(i18n.T(lang, "common.error", err.Error()), "err")
+		return
+	}
+	temperature, err := parseOptionalFloat(a.pTemperature.Peek(), 0, 2)
+	if err != nil {
+		a.setStatus(i18n.T(lang, "common.error", err.Error()), "err")
+		return
+	}
 	if lp.Model == "" {
 		a.setStatus(i18n.T(lang, "error.emptyModel"), "err")
 		return
 	}
+	thinking := a.pThinking.Peek()
 	proxy := llm.ProxyConfig{Mode: a.cfg.Proxy.Mode, URL: a.cfg.Proxy.URL}
 	a.testingProvider.Set(true)
 	a.setStatusKey("providers.testing", "")
@@ -425,7 +494,12 @@ func (a *App) testProvider() {
 					}
 				},
 			}
-			_, serr := client.Stream(ctx, lp, llm.Request{Prompt: "Reply with OK."}, cb)
+			_, serr := client.Stream(ctx, lp, llm.Request{
+				Prompt:      "Reply with OK.",
+				MaxTokens:   maxTokens,
+				Temperature: temperature,
+				Thinking:    &thinking,
+			}, cb)
 			if got || serr == nil {
 				ok = true
 			} else {
@@ -467,6 +541,7 @@ func (a *App) newSkill() {
 	a.sPrompt.Set("")
 	a.sProvider.Set("")
 	a.sModel.Set("")
+	a.sThinking.Set("default")
 	a.sOutput.Set(config.OutputPopup)
 	a.sEnabled.Set(true)
 	a.sKey.Set(ui.KeyShortcut{})
@@ -540,6 +615,14 @@ func (a *App) selectSkill(id string) {
 	a.sPrompt.Set(sk.Prompt)
 	a.sProvider.Set(sk.Provider)
 	a.sModel.Set(sk.Model)
+	a.sThinking.Set("default")
+	if sk.Thinking != nil {
+		if *sk.Thinking {
+			a.sThinking.Set("on")
+		} else {
+			a.sThinking.Set("off")
+		}
+	}
 	a.sOutput.Set(sk.Output)
 	a.sEnabled.Set(sk.Enabled)
 	a.sKey.Set(parseKeyOrZero(sk.Shortcut))
@@ -598,6 +681,14 @@ func (a *App) saveSkill() {
 		Provider:     a.sProvider.Peek(),
 		Model:        strings.TrimSpace(a.sModel.Peek()),
 		Output:       a.sOutput.Peek(),
+	}
+	switch a.sThinking.Peek() {
+	case "on":
+		on := true
+		sk.Thinking = &on
+	case "off":
+		off := false
+		sk.Thinking = &off
 	}
 	if ks := a.sKey.Peek(); !ks.IsZero() {
 		sk.Shortcut = normalizeShortcut(ks.Accelerator())

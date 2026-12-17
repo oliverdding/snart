@@ -26,6 +26,8 @@ func DefaultConfig() *Config {
 	return c
 }
 
+func boolPtr(v bool) *bool { return &v }
+
 // BuiltinSkills returns fresh copies of the skills every install starts with.
 func BuiltinSkills() []Skill {
 	return []Skill{
@@ -37,8 +39,9 @@ func BuiltinSkills() []Skill {
 			Kind:        KindLLM,
 			SystemPrompt: "你是一名专业翻译。将用户提供的文本翻译成目标语言：若原文主要是中文则译为英文，否则译为简体中文。" +
 				"只输出译文，不要添加解释或引号，保留原文的段落和格式。",
-			Prompt: "{{text}}",
-			Output: OutputPopup,
+			Prompt:   "{{text}}",
+			Output:   OutputPopup,
+			Thinking: boolPtr(false),
 		},
 		{
 			ID:           "explain",
@@ -113,9 +116,19 @@ func (c *Config) Clone() *Config {
 	}
 	cp := *c
 	cp.Providers = append([]Provider(nil), c.Providers...)
+	for i := range cp.Providers {
+		if c.Providers[i].Temperature != nil {
+			v := *c.Providers[i].Temperature
+			cp.Providers[i].Temperature = &v
+		}
+	}
 	cp.Skills = make([]Skill, len(c.Skills))
 	for i, s := range c.Skills {
 		cp.Skills[i] = s
+		if s.Thinking != nil {
+			v := *s.Thinking
+			cp.Skills[i].Thinking = &v
+		}
 		if s.Delivery != nil {
 			d := *s.Delivery
 			if s.Delivery.Headers != nil {

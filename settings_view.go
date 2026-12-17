@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -140,11 +141,39 @@ func (a *App) watchSettings() {
 	})
 }
 
+// watchSettingsStatus makes successful saves brief feedback instead of a
+// permanent green status bar. Errors stay visible until the next action.
+func (a *App) watchSettingsStatus() {
+	var cancel func()
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	ui.Watch(a.statusText.Get, func(text, _ string) {
+		if cancel != nil {
+			cancel()
+			cancel = nil
+		}
+		if text == "" || a.statusKind.Peek() != "ok" {
+			return
+		}
+		c := ui.Current()
+		cancel = c.After(3*time.Second, func() {
+			cancel = nil
+			if a.statusText.Peek() == text && a.statusKind.Peek() == "ok" {
+				a.setStatus("", "")
+			}
+		})
+	})
+}
+
 // settingsView is the settings window: a native source-list sidebar on the
 // left and a scrollable pane on the right. It rebuilds as the language or
 // chosen section changes; all state lives in the App's signals and config.
 func (a *App) settingsView() {
 	a.watchSettings()
+	a.watchSettingsStatus()
 	c := ui.Current()
 	bar := c.TitleBar()
 	vibrant := c.Vibrancy()

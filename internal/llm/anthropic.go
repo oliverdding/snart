@@ -28,6 +28,20 @@ func (c *Client) streamAnthropic(ctx context.Context, p Provider, req Request, c
 	if req.System != "" {
 		body["system"] = req.System
 	}
+	if req.Temperature != nil {
+		body["temperature"] = *req.Temperature
+	}
+	if req.Thinking != nil && *req.Thinking {
+		budget := maxTokens / 2
+		if budget < 1024 {
+			if maxTokens <= 1024 {
+				maxTokens = 1025
+				body["max_tokens"] = maxTokens
+			}
+			budget = 1024
+		}
+		body["thinking"] = map[string]any{"type": "enabled", "budget_tokens": budget}
+	}
 	headers := map[string]string{
 		"Accept":            "text/event-stream",
 		"anthropic-version": "2023-06-01",

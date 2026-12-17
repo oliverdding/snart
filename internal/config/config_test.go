@@ -27,6 +27,15 @@ func TestDefaultConfigIsValid(t *testing.T) {
 			t.Errorf("missing builtin skill %q", want)
 		}
 	}
+	if sk := c.FindSkill("translate"); sk == nil || sk.Thinking == nil || *sk.Thinking {
+		t.Errorf("translation should explicitly disable thinking: %+v", sk)
+	}
+	if sk := c.FindSkill("summarize"); sk == nil || sk.Thinking != nil {
+		t.Errorf("other skills should inherit provider thinking: %+v", sk)
+	}
+	if c.Providers[0].Thinking {
+		t.Errorf("provider thinking should default off")
+	}
 }
 
 func TestValidateRejectsBadConfig(t *testing.T) {
@@ -114,12 +123,16 @@ func TestLoadOrCreateAndCorruptBackup(t *testing.T) {
 	}
 	c.Language = LanguageEN
 	c.Providers[0].APIKey = "secret"
+	c.FindSkill("translate").Thinking = nil
 	if err := Save(path, c); err != nil {
 		t.Fatal(err)
 	}
 	c2, created2, err := LoadOrCreate(path)
 	if err != nil || created2 || c2.Language != LanguageEN || c2.Providers[0].APIKey != "secret" {
 		t.Fatalf("reload: c=%+v created=%v err=%v", c2, created2, err)
+	}
+	if sk := c2.FindSkill("translate"); sk == nil || sk.Thinking == nil || *sk.Thinking {
+		t.Errorf("reload did not apply translation thinking default: %+v", sk)
 	}
 
 	if err := os.WriteFile(path, []byte("{broken"), 0o600); err != nil {

@@ -37,6 +37,9 @@ type execJob struct {
 	proxy            llm.ProxyConfig
 	provider         llm.Provider
 	providerLabel    string
+	thinking         bool
+	maxTokens        int
+	temperature      *float64
 	lang             string
 }
 
@@ -149,6 +152,9 @@ type App struct {
 	pBaseURL           *ui.Signal[string]
 	pAPIKey            *ui.Signal[string]
 	pModel             *ui.Signal[string]
+	pThinking          *ui.Signal[bool]
+	pMaxTokens         *ui.Signal[string]
+	pTemperature       *ui.Signal[string]
 	providersSig       *ui.Signal[[]config.Provider]
 	defaultProviderSig *ui.Signal[string]
 	testingProvider    *ui.Signal[bool]
@@ -163,6 +169,7 @@ type App struct {
 	sPrompt   *ui.Signal[string]
 	sProvider *ui.Signal[string]
 	sModel    *ui.Signal[string]
+	sThinking *ui.Signal[string]
 	sOutput   *ui.Signal[string]
 	sEnabled  *ui.Signal[bool]
 	sKey      *ui.Signal[ui.KeyShortcut]
@@ -308,6 +315,9 @@ func newApp(opts *appOptions) *App {
 	a.pBaseURL = sig("")
 	a.pAPIKey = sig("")
 	a.pModel = sig("")
+	a.pThinking = sig(false)
+	a.pMaxTokens = sig("")
+	a.pTemperature = sig("")
 	a.providersSig = ui.NewSignalFunc([]config.Provider(nil), slices.Equal)
 	a.defaultProviderSig = sig("")
 	a.testingProvider = sig(false)
@@ -321,6 +331,7 @@ func newApp(opts *appOptions) *App {
 	a.sPrompt = sig("")
 	a.sProvider = sig("")
 	a.sModel = sig("")
+	a.sThinking = sig("default")
 	a.sOutput = sig(config.OutputPopup)
 	a.sEnabled = sig(true)
 	a.sKey = sig(ui.KeyShortcut{})

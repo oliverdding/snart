@@ -25,6 +25,16 @@ func (c *Client) streamOpenAIChat(ctx context.Context, p Provider, req Request, 
 	if req.MaxTokens > 0 {
 		body["max_tokens"] = req.MaxTokens
 	}
+	if req.Temperature != nil {
+		body["temperature"] = *req.Temperature
+	}
+	if req.Thinking != nil {
+		kind := "disabled"
+		if *req.Thinking {
+			kind = "enabled"
+		}
+		body["thinking"] = map[string]any{"type": kind}
+	}
 	headers := map[string]string{"Accept": "text/event-stream"}
 	if p.APIKey != "" {
 		headers["Authorization"] = "Bearer " + p.APIKey
@@ -139,6 +149,12 @@ func (c *Client) streamOpenAIResponses(ctx context.Context, p Provider, req Requ
 	}
 	if req.MaxTokens > 0 {
 		body["max_output_tokens"] = req.MaxTokens
+	}
+	if req.Temperature != nil {
+		body["temperature"] = *req.Temperature
+	}
+	if req.Thinking != nil && *req.Thinking {
+		body["reasoning"] = map[string]any{"effort": "medium"}
 	}
 	headers := map[string]string{"Accept": "text/event-stream"}
 	if p.APIKey != "" {

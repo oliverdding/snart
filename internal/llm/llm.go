@@ -38,9 +38,13 @@ type Provider struct {
 
 // Request is a single-turn system + user conversation.
 type Request struct {
-	System    string
-	Prompt    string
-	MaxTokens int
+	System      string
+	Prompt      string
+	MaxTokens   int
+	Temperature *float64
+	// Thinking nil leaves the provider default unchanged. A non-nil value
+	// explicitly enables or disables reasoning for protocols that support it.
+	Thinking *bool
 }
 
 // Callbacks receive streamed text. Delta is the visible reply; Reasoning is

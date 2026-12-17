@@ -155,7 +155,7 @@ func TestPanelViewNoticeAndError(t *testing.T) {
 
 func TestSettingsViewGeneralAndToggles(t *testing.T) {
 	a, _, _, _ := newTestApp(t, config.DefaultConfig())
-	tt := ui.NewTester(a.settingsView, 960, 680)
+	tt := ui.NewTester(a.settingsView, 960, 900)
 	defer tt.Close()
 	for _, want := range []string{"通用", "模型服务", "技能", "历史", "关于", "划词处理快捷键", "自动粘贴替换原选区", "不使用代理"} {
 		if !tt.HasText(want) {
@@ -215,11 +215,15 @@ func TestSettingsViewGeneralAndToggles(t *testing.T) {
 			t.Errorf("English view missing %q; texts=%q", want, tt.Texts())
 		}
 	}
+	tt.Advance(3100 * time.Millisecond)
+	if a.statusText.Peek() != "" {
+		t.Errorf("success status should clear automatically, got %q", a.statusText.Peek())
+	}
 }
 
 func TestSettingsViewProviders(t *testing.T) {
 	a, _, _, _ := newTestApp(t, config.DefaultConfig())
-	tt := ui.NewTester(a.settingsView, 960, 680)
+	tt := ui.NewTester(a.settingsView, 960, 1100)
 	defer tt.Close()
 	if err := tt.Click("模型服务"); err != nil {
 		t.Fatalf("open providers tab: %v", err)
@@ -243,6 +247,17 @@ func TestSettingsViewProviders(t *testing.T) {
 		t.Fatalf("focus model: %v", err)
 	}
 	tt.Type("deepseek-chat")
+	if err := tt.Click("启用 Thinking"); err != nil {
+		t.Fatalf("toggle thinking: %v", err)
+	}
+	if err := tt.Click("最大输出 Token"); err != nil {
+		t.Fatalf("focus max tokens: %v", err)
+	}
+	tt.Type("2048")
+	if err := tt.Click("温度"); err != nil {
+		t.Fatalf("focus temperature: %v", err)
+	}
+	tt.Type("0.7")
 	if err := tt.Click("保存"); err != nil {
 		t.Fatalf("save provider: %v", err)
 	}
@@ -253,6 +268,9 @@ func TestSettingsViewProviders(t *testing.T) {
 	p := a.cfg.Providers[1]
 	if p.Name != "DeepSeek" || p.Model != "deepseek-chat" || p.Protocol != config.ProtocolOpenAIChat {
 		t.Errorf("saved provider = %+v", p)
+	}
+	if !p.Thinking || p.MaxTokens != 2048 || p.Temperature == nil || *p.Temperature != 0.7 {
+		t.Errorf("model options not saved: %+v", p)
 	}
 	if a.statusKind.Peek() != "ok" {
 		t.Errorf("status = %q/%q", a.statusText.Peek(), a.statusKind.Peek())

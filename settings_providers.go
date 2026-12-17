@@ -84,7 +84,7 @@ func (a *App) providersPane(lang string) {
 					ui.Field(T("providers.protocol"), func() {
 						ui.SelectNamed(a.pProtocol, protocolOptions(), func(v string) string {
 							return i18n.T(lang, "protocol."+v)
-						}).Label(T("providers.protocol"))
+						}).Style(s.Width(s.Fill)).Label(T("providers.protocol"))
 					})
 					ui.Field(T("providers.baseURL"), func() {
 						ui.TextInput(a.pBaseURL).Placeholder("https://api.openai.com/v1").Label(T("providers.baseURL"))
@@ -95,6 +95,15 @@ func (a *App) providersPane(lang string) {
 					ui.Field(T("providers.model"), func() {
 						ui.TextInput(a.pModel).Placeholder(T("providers.modelHint")).Label(T("providers.model"))
 					}).Description(T("providers.modelHint"))
+					ui.Field(T("providers.thinking"), func() {
+						ui.Switch(a.pThinking, "").Label(T("providers.thinking"))
+					}).Description(T("providers.thinkingHint"))
+					ui.Field(T("providers.maxTokens"), func() {
+						ui.TextInput(a.pMaxTokens).Placeholder(T("providers.maxTokensHint")).Label(T("providers.maxTokens"))
+					}).Description(T("providers.maxTokensHint"))
+					ui.Field(T("providers.temperature"), func() {
+						ui.TextInput(a.pTemperature).Placeholder(T("providers.temperatureHint")).Label(T("providers.temperature"))
+					}).Description(T("providers.temperatureHint"))
 				}).Style(s.Width(s.Fill))
 				ui.Row().Style(settingsActionRowStyle).Children(func() {
 					ui.PrimaryButton(T("common.save")).OnClick(a.saveProvider)

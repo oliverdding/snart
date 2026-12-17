@@ -118,6 +118,11 @@ func (a *App) skillEditor(lang string) {
 					ui.Field(T("skills.modelOverride"), func() {
 						ui.TextInput(a.sModel).Placeholder(T("skills.modelOverride")).Label(T("skills.modelOverride"))
 					})
+					ui.Field(T("skills.thinking"), func() {
+						ui.SelectNamed(a.sThinking, []string{"default", "on", "off"}, func(v string) string {
+							return i18n.T(lang, "thinking."+v)
+						}).Style(s.Width(s.Fill)).Label(T("skills.thinking"))
+					}).Description(T("skills.thinkingHint"))
 				})
 				ui.Field(T("skills.output"), func() {
 					ui.SelectNamed(a.sOutput, []string{config.OutputPopup, config.OutputPaste, config.OutputClipboard, config.OutputNone}, func(v string) string {

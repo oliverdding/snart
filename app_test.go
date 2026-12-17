@@ -639,6 +639,49 @@ func TestShortcutRegistrationConflictsAndRecorders(t *testing.T) {
 	}
 }
 
+func TestNormalizeShortcutKeepsLinuxModifiersDistinct(t *testing.T) {
+	cases := []struct{ acc, want string }{
+		{"Super+s", "Super+s"},
+		{"Ctrl+s", "Ctrl+s"},
+		{"Super+Shift+s", "Super+Shift+s"},
+	}
+	for _, tc := range cases {
+		if got := normalizeShortcutForOS(tc.acc, "linux"); got != tc.want {
+			t.Errorf("normalizeShortcutForOS(%q, linux) = %q, want %q", tc.acc, got, tc.want)
+		}
+	}
+	if got := normalizeShortcutForOS("Super+s", "darwin"); got != "CmdOrCtrl+s" {
+		t.Errorf("macOS Super shortcut = %q", got)
+	}
+}
+
+func TestBuildJobModelOptionsAndTranslationThinkingOverride(t *testing.T) {
+	cfg := config.DefaultConfig()
+	temp := 0.6
+	cfg.Providers[0].Thinking = true
+	cfg.Providers[0].MaxTokens = 2048
+	cfg.Providers[0].Temperature = &temp
+	a, _, _, _ := newTestApp(t, cfg)
+
+	translate := *cfg.FindSkill("translate")
+	job, err := a.buildJob(translate, selection.CaptureResult{Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.thinking || job.maxTokens != 2048 || job.temperature == nil || *job.temperature != 0.6 {
+		t.Errorf("translation model options = %+v", job)
+	}
+
+	explain := *cfg.FindSkill("explain")
+	job, err = a.buildJob(explain, selection.CaptureResult{Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !job.thinking {
+		t.Errorf("explain should inherit provider thinking setting")
+	}
+}
+
 func TestHistoryActions(t *testing.T) {
 	a, _, _, _ := newTestApp(t, config.DefaultConfig())
 	a.hist.Add(history.Entry{ID: "a", Input: "one", Result: "first"})
@@ -870,7 +913,8 @@ func TestTakenShortcutRollsBackConfigAndRecordedKey(t *testing.T) {
 	}
 	// An accelerator the OS reports as taken is refused and the old set stays.
 	env.taken["CmdOrCtrl+Alt+X"] = true
-	env.taken["CmdOrCtrl+Alt+x"] = true // the recorder stores letter keys lower-case
+	env.taken["Ctrl+Alt+X"] = true
+	env.taken["Ctrl+Alt+x"] = true // the recorder stores letter keys lower-case
 	c := a.cfg.Clone()
 	c.MainShortcut = "CmdOrCtrl+Alt+X"
 	err := a.commitConfig(c)
