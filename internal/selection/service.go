@@ -38,9 +38,14 @@ var (
 )
 
 const (
-	SourceSelection = "selection"
-	SourceClipboard = "clipboard"
+	SourceSelection        = "selection"
+	SourcePrimarySelection = "primary-selection"
+	SourceClipboard        = "clipboard"
 )
+
+// PrimarySelectionReader reads the desktop's primary selection without
+// injecting keys. It is used on compositors that expose this protocol.
+type PrimarySelectionReader func(context.Context) (string, error)
 
 // CaptureResult is the text to process and where it came from.
 type CaptureResult struct {
@@ -57,6 +62,7 @@ type CaptureResult struct {
 type Service struct {
 	Clip                Clipboard
 	Sim                 Simulator
+	Primary             PrimarySelectionReader
 	FallbackToClipboard bool
 	RestoreClipboard    bool
 	CopyTimeout         time.Duration
@@ -106,10 +112,11 @@ func newSentinel() string {
 	return "snart-probe-" + hex.EncodeToString(b[:])
 }
 
-// Capture reads the text selected in the foreground application. It writes a
-// sentinel to the clipboard, simulates copy, polls for the copied text and
-// restores the previous clipboard. When simulation fails or nothing arrives,
-// it falls back to the previous clipboard text if FallbackToClipboard is set.
+// Capture reads the primary selection when the platform exposes it. Otherwise
+// it writes a sentinel to the clipboard, simulates copy, polls for the copied
+// text and restores the previous clipboard. When simulation fails or nothing
+// arrives, it falls back to the previous clipboard text if FallbackToClipboard
+// is set.
 func (s *Service) Capture(ctx context.Context) (CaptureResult, error) {
 	if s.Clip == nil {
 		return CaptureResult{}, errors.New("selection: no clipboard")
@@ -118,6 +125,19 @@ func (s *Service) Capture(ctx context.Context) (CaptureResult, error) {
 		return CaptureResult{}, err
 	}
 	orig := s.Clip.ReadText()
+	if s.Primary != nil {
+		text, err := s.Primary(ctx)
+		if err == nil && strings.TrimSpace(text) != "" {
+			return CaptureResult{
+				Text:              text,
+				Source:            SourcePrimarySelection,
+				PreviousClipboard: orig,
+			}, nil
+		}
+		if ctx.Err() != nil {
+			return CaptureResult{}, ctx.Err()
+		}
+	}
 	var simErr error
 	if s.Sim != nil {
 		sentinel := newSentinel()

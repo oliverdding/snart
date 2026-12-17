@@ -108,7 +108,7 @@ var messages = map[string][2]string{
 
 	// Capture errors
 	"capture.noText":     {"没有获取到选中的文本", "No selected text found"},
-	"capture.noTextHint": {"请先选中文本；或在设置中开启“模拟复制失败时读取剪贴板”。", "Select some text first, or enable the clipboard fallback in Settings."},
+	"capture.noTextHint": {"请先选中文本；Wayland 需安装 wl-clipboard 以读取 Primary Selection，也可以先复制文本再触发快捷键。", "Select some text first; on Wayland install wl-clipboard to read the Primary Selection, or copy the text before triggering the shortcut."},
 	"capture.permission": {"需要辅助功能权限", "Accessibility permission is required"},
 	"capture.permHint":   {"请在系统设置的“隐私与安全性 → 辅助功能”中允许 Snart，然后重试。", "Allow Snart in System Settings → Privacy & Security → Accessibility, then try again."},
 	"capture.failed":     {"获取选中文本失败：%s", "Could not read the selection: %s"},
@@ -144,7 +144,7 @@ var messages = map[string][2]string{
 	"general.proxyURL":         {"代理地址", "Proxy URL"},
 	"general.proxyPlaceholder": {"例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080", "e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:1080"},
 	"general.macTip":           {"macOS 首次使用需在“隐私与安全性 → 辅助功能”中授权 Snart，才能自动模拟复制和粘贴。打开设置时 Snart 会显示 Dock 图标和左上角自身的菜单栏，关闭后回到仅托盘的辅助应用模式；若使用 Thaw/Ice/Bartender 等菜单栏管理工具，请在工具中把 Snart 移到可见区域。", "On macOS, grant Snart Accessibility permission in Privacy & Security → Accessibility to simulate copy and paste. While Settings is open Snart shows a Dock icon and its own menu bar in the top-left corner, then returns to a tray-only accessory app when closed. If you use a menu bar manager such as Thaw, Ice or Bartender, move Snart to a visible section there."},
-	"general.linuxTip":         {"Linux 支持 Wayland 与 X11：全局快捷键全部由 MyGo GlobalShortcut 注册（Wayland 经 GlobalShortcuts Portal，需要已安装桌面入口并在首次使用时确认授权；X11 使用系统按键抓取）。按键模拟：X11 通过 XTest 自动模拟复制/粘贴；Wayland 下无法注入按键，划词/粘贴自动降级为剪贴板模式（先复制文本再按快捷键，或关闭“自动粘贴”仅复制结果）。", "Linux supports Wayland and X11: global shortcuts are registered by MyGo GlobalShortcut (GlobalShortcuts portal on Wayland, which needs an installed desktop entry and a one-time confirmation; X11 grabs on X11). Key simulation: X11 uses XTest for automatic copy/paste; Wayland cannot inject key events here, so selection/paste falls back to clipboard mode (copy the text first and press the shortcut, or turn off auto-paste to only copy results)."},
+	"general.linuxTip":         {"Linux 支持 Wayland 与 X11：全局快捷键全部由 MyGo GlobalShortcut 注册（Wayland 经 GlobalShortcuts Portal，需要已安装桌面入口并在首次使用时确认授权；X11 使用系统按键抓取）。按键模拟：X11 通过 XTest 自动模拟复制/粘贴；Wayland 下无法注入按键，Snart 会优先通过 wl-clipboard 读取 Primary Selection（需安装 wl-clipboard），读取不到时降级为普通剪贴板模式（先复制文本再按快捷键，或关闭“自动粘贴”仅复制结果）。", "Linux supports Wayland and X11: global shortcuts are registered by MyGo GlobalShortcut (GlobalShortcuts portal on Wayland, which needs an installed desktop entry and a one-time confirmation; X11 grabs on X11). Key simulation: X11 uses XTest for automatic copy/paste; Wayland cannot inject key events, so Snart first reads the Primary Selection through wl-clipboard (install wl-clipboard), then falls back to the ordinary clipboard when unavailable (copy the text first and press the shortcut, or turn off auto-paste to only copy results)."},
 	"shortcut.mainDesc":        {"Snart：处理选中的文本", "Snart: process the selected text"},
 	"shortcut.skillDesc":       {"Snart 技能：%s", "Snart skill: %s"},
 	"proxy.system":             {"跟随系统环境变量", "System environment"},

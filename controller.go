@@ -127,6 +127,7 @@ func (a *App) beginCapture(skillID string) {
 	svc := &selection.Service{
 		Clip:                a.clip,
 		Sim:                 a.sim,
+		Primary:             a.primary,
 		FallbackToClipboard: a.cfg.FallbackClipboard,
 		RestoreClipboard:    a.cfg.RestoreClipboard,
 	}

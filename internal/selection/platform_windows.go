@@ -15,6 +15,10 @@ type winSim struct{}
 // NewSimulator returns the Windows SendInput copy/paste simulator.
 func NewSimulator() Simulator { return &winSim{} }
 
+// NewPrimarySelectionReader returns nil on Windows, where simulated copy is
+// used instead.
+func NewPrimarySelectionReader() PrimarySelectionReader { return nil }
+
 var (
 	winUser32        = syscall.NewLazyDLL("user32.dll")
 	procWinSendInput = winUser32.NewProc("SendInput")

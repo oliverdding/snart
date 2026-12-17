@@ -16,6 +16,10 @@ type darwinSim struct{}
 // Cmd+V through CoreGraphics and needs Accessibility permission.
 func NewSimulator() Simulator { return &darwinSim{} }
 
+// NewPrimarySelectionReader returns nil on macOS, where simulated copy is
+// used instead.
+func NewPrimarySelectionReader() PrimarySelectionReader { return nil }
+
 const (
 	darwinKeyC       = 0x08 // kVK_ANSI_C
 	darwinKeyV       = 0x09 // kVK_ANSI_V

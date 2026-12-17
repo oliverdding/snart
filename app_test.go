@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -111,6 +112,7 @@ func newTestApp(t *testing.T, cfg *config.Config) (*App, *testClip, *testSim, *t
 	})
 	a.goAsync = func(fn func()) { fn() }
 	a.postHook = func(fn func()) { fn() }
+	a.primary = nil
 	a.setOpenAtLogin = func(bool) error { return nil }
 	a.openURL = func(string) error { return nil }
 	a.checkUpdates = nil
@@ -199,6 +201,20 @@ func TestMainShortcutFallsBackToClipboard(t *testing.T) {
 	}
 	if len(clip.writes) == 0 || clip.writes[len(clip.writes)-1] != "text already on clipboard" {
 		t.Errorf("clipboard was not restored after probing: %v", clip.writes)
+	}
+}
+
+func TestCaptureUsesPrimarySelection(t *testing.T) {
+	cfg := config.DefaultConfig()
+	cfg.FallbackClipboard = false
+	a, clip, sim, _ := newTestApp(t, cfg)
+	a.primary = func(context.Context) (string, error) { return "primary selection", nil }
+	a.onMainShortcut()
+	if a.stage.Peek() != stageActions || a.capturedText.Peek() != "primary selection" || a.captureSource.Peek() != selection.SourcePrimarySelection {
+		t.Fatalf("stage=%q text=%q source=%q", a.stage.Peek(), a.capturedText.Peek(), a.captureSource.Peek())
+	}
+	if sim.copyCalls != 0 || len(clip.writes) != 0 {
+		t.Errorf("primary capture should not simulate copy: calls=%d writes=%v", sim.copyCalls, clip.writes)
 	}
 }
 

@@ -13,6 +13,8 @@
 - 浮动动作面板接入 `VibrancyPopover` 毛玻璃材质，新增阶段品牌图标、选中项强调色徽标与半透明卡片样式。
 - 新增 `justfile`，提供格式化、静态检查、测试、真实 LLM 测试、开发运行、打包、跨平台编译与清理等常用命令。
 - 新增 `CHANGELOG.md` 记录项目重要变更。
+- 模型服务新增 Thinking、最大输出 Token 与温度设置，技能可单独覆盖 Thinking 开关（翻译技能默认关闭）。
+- Linux Wayland 下通过 `wl-clipboard` 的 `wl-paste` 读取 Primary Selection，读取失败时降级为普通剪贴板。
 
 ### Changed
 
@@ -23,6 +25,7 @@
 - 设置界面按功能拆分为独立文件，并统一维护侧边栏与面板的线性图标，便于后续扩展。
 - `README.md` 重写为中英双语精简版本，补充平台差异、配置位置、构建测试与隐私说明。
 - 启动时在获取单实例锁前设置应用名，并统一配置目录解析；抽取配置生效与交付项重置逻辑，精简面板边界计算与重复状态更新。
+- 更新中英文 README 与设置提示，说明 Wayland 下 Primary Selection 的读取方式及对 `wl-clipboard` 的依赖。
 
 ### Removed
 

@@ -3,12 +3,16 @@
 package selection
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -19,8 +23,45 @@ type linuxSim struct{}
 // NewSimulator returns the X11 XTest copy/paste simulator. Under Wayland,
 // key injection needs the RemoteDesktop portal which MyGo does not expose;
 // this simulator reports ErrUnavailable there so callers fall back to the
-// clipboard.
+// primary selection or clipboard.
 func NewSimulator() Simulator { return &linuxSim{} }
+
+func isWaylandSession() bool {
+	return strings.EqualFold(os.Getenv("XDG_SESSION_TYPE"), "wayland") || os.Getenv("WAYLAND_DISPLAY") != ""
+}
+
+// NewPrimarySelectionReader reads Wayland's primary selection through
+// wl-clipboard. It returns nil on X11, where simulated copy is used instead.
+func NewPrimarySelectionReader() PrimarySelectionReader {
+	if !isWaylandSession() {
+		return nil
+	}
+	return readPrimarySelection
+}
+
+func readPrimarySelection(ctx context.Context) (string, error) {
+	path, err := exec.LookPath("wl-paste")
+	if err != nil {
+		return "", fmt.Errorf("%w: install wl-clipboard for Wayland selection capture: %v", ErrUnavailable, err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "--primary", "--type", "text/plain", "--no-newline")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			detail = err.Error()
+		}
+		return "", fmt.Errorf("read Wayland primary selection: %s", detail)
+	}
+	return string(out), nil
+}
 
 var (
 	linuxLoadOnce sync.Once
@@ -36,8 +77,8 @@ var (
 
 func loadLinux() error {
 	linuxLoadOnce.Do(func() {
-		if strings.EqualFold(os.Getenv("XDG_SESSION_TYPE"), "wayland") || os.Getenv("WAYLAND_DISPLAY") != "" {
-			linuxLoadErr = fmt.Errorf("Wayland session does not allow simulated key input; use clipboard fallback")
+		if isWaylandSession() {
+			linuxLoadErr = fmt.Errorf("Wayland session does not allow simulated key input; use primary selection or clipboard fallback")
 			return
 		}
 		if os.Getenv("DISPLAY") == "" {

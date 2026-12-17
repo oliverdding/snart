@@ -20,7 +20,7 @@ Snart 常驻系统托盘 / 菜单栏。在任意应用中选中文本，按下�
 
 - **macOS**：模拟复制/粘贴需要“辅助功能”权限，可在“设置 → 关于”中请求授权。关闭设置窗口后应用回到仅菜单栏模式。
 - **Windows**：使用 `SendInput` 注入按键；目标窗口以管理员身份运行时自动降级为剪贴板模式。
-- **Linux**：全局快捷键由 MyGo 处理（Wayland 通过 GlobalShortcuts Portal，X11 使用按键抓取）。X11 下可自动模拟复制/粘贴；Wayland 下无按键注入 API，自动降级为剪贴板模式。
+- **Linux**：全局快捷键由 MyGo 处理（Wayland 通过 GlobalShortcuts Portal，X11 使用按键抓取）。X11 下可自动模拟复制/粘贴；Wayland 下通过 `wl-clipboard` 的 `wl-paste` 读取 Primary Selection，无法读取时降级为普通剪贴板。
 
 ### 配置位置
 
@@ -71,7 +71,7 @@ Snart is a selection assistant that lives in your system tray / menu bar. Select
 
 - **macOS**: Simulated copy/paste requires Accessibility permission, which can be requested from Settings → About. Closing Settings returns the app to menu-bar-only mode.
 - **Windows**: Uses `SendInput`; falls back to clipboard mode when the target app runs elevated.
-- **Linux**: Global shortcuts use MyGo (GlobalShortcuts Portal on Wayland, key grabs on X11). X11 supports simulated copy/paste; Wayland has no key-injection API and automatically falls back to clipboard mode.
+- **Linux**: Global shortcuts use MyGo (GlobalShortcuts Portal on Wayland, key grabs on X11). X11 supports simulated copy/paste; Wayland reads the Primary Selection through `wl-clipboard`'s `wl-paste`, falling back to the ordinary clipboard when unavailable.
 
 ### Configuration
 

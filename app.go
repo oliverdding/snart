@@ -82,6 +82,7 @@ type App struct {
 	// Platform services and testable hooks.
 	clip           selection.Clipboard
 	sim            selection.Simulator
+	primary        selection.PrimarySelectionReader
 	openURL        func(string) error
 	setOpenAtLogin func(bool) error
 	goAsync        func(func())
@@ -241,6 +242,7 @@ func newApp(opts *appOptions) *App {
 	} else {
 		a.sim = selection.NewSimulator()
 	}
+	a.primary = selection.NewPrimarySelectionReader()
 
 	// Default hooks; tests replace fields after newApp.
 	if a.openURL == nil {

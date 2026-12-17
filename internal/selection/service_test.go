@@ -78,6 +78,52 @@ func TestCaptureSimulatedCopyAndRestore(t *testing.T) {
 	}
 }
 
+func TestCapturePrefersPrimarySelection(t *testing.T) {
+	clip := &fakeClip{text: "original clipboard"}
+	sim := &fakeSim{clip: clip, copyText: "copied text"}
+	svc := newSvc(clip, sim)
+	svc.FallbackToClipboard = false
+	calls := 0
+	svc.Primary = func(context.Context) (string, error) {
+		calls++
+		return "primary text", nil
+	}
+	res, err := svc.Capture(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Text != "primary text" || res.Source != SourcePrimarySelection || res.PreviousClipboard != "original clipboard" || res.FallbackReason != "" {
+		t.Fatalf("result = %+v", res)
+	}
+	if calls != 1 || sim.copyCalls != 0 || len(clip.writes) != 0 {
+		t.Errorf("primary calls=%d copy calls=%d clipboard writes=%v", calls, sim.copyCalls, clip.writes)
+	}
+}
+
+func TestCapturePrimaryFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		read func(context.Context) (string, error)
+	}{
+		{"empty", func(context.Context) (string, error) { return " \n", nil }},
+		{"error", func(context.Context) (string, error) { return "", errors.New("no primary selection") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clip := &fakeClip{text: "clipboard text"}
+			sim := &fakeSim{clip: clip, copyErr: ErrUnavailable}
+			svc := newSvc(clip, sim)
+			svc.Primary = tc.read
+			res, err := svc.Capture(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Text != "clipboard text" || res.Source != SourceClipboard || res.FallbackReason != "unavailable" {
+				t.Fatalf("result = %+v", res)
+			}
+		})
+	}
+}
+
 func TestCaptureTimeoutFallsBackToClipboard(t *testing.T) {
 	clip := &fakeClip{text: "previous text"}
 	sim := &fakeSim{clip: clip} // copy does nothing: text stays the sentinel
